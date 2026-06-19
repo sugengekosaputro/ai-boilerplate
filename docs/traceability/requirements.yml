@@ -1,0 +1,251 @@
+# Traceability record for the threaded Case Study (Authentication + CRUD for
+# User, Role, and Task assignment).
+#
+# Schema:
+#   version: integer schema version
+#   ids: map keyed by Traceable_ID (must match ^(BR|PRD|US|AC|NFR|ADR|API|DB|BE|FE|QA|OBS)-[0-9]{3}$)
+#     <ID>:
+#       title:      short human-readable summary
+#       type:       MUST equal the key's prefix
+#       stage:      lifecycle stage that owns the ID
+#       owner:      owning agent
+#       source:     repository-relative path to the document that defines the ID
+#       upstream:   list of IDs this artifact derives from
+#       downstream: list of IDs derived from this artifact
+#
+# Invariants enforced by scripts/validate-traceability.sh:
+#   - every key matches the ID regex; type == prefix
+#   - every upstream/downstream ID exists as a key (referential integrity)
+#   - links are bidirectionally consistent (X.downstream[Y] <=> Y.upstream[X])
+#   - source is a repository-relative path
+#   - every BR reaches at least one QA via downstream links (no gaps)
+#
+# Two threads are recorded:
+#   *-001  Authentication case study
+#   *-002  Role / Task CRUD (+ multitenancy) case study
+version: 1
+ids:
+
+  # ---------------------------------------------------------------------------
+  # Thread 001 — Authentication
+  # ---------------------------------------------------------------------------
+
+  BR-001:
+    title: "Users must access the system securely"
+    type: BR
+    stage: discovery
+    owner: business-analyst
+    source: docs/01-business-analysis.md
+    upstream: []
+    downstream: [PRD-001]
+
+  PRD-001:
+    title: "Authentication & authorization product scope"
+    type: PRD
+    stage: product-definition
+    owner: product-manager
+    source: docs/02-prd.md
+    upstream: [BR-001]
+    downstream: [US-001, NFR-001]
+
+  US-001:
+    title: "As a user, I can log in with email and password"
+    type: US
+    stage: product-definition
+    owner: product-manager
+    source: docs/05-user-stories.md
+    upstream: [PRD-001]
+    downstream: [AC-001, ADR-001, API-001, DB-001, BE-001, FE-001]
+
+  AC-001:
+    title: "Valid credentials return a session token; invalid are rejected"
+    type: AC
+    stage: product-definition
+    owner: product-manager
+    source: docs/05-user-stories.md
+    upstream: [US-001]
+    downstream: [QA-001]
+
+  NFR-001:
+    title: "Auth response < 300 ms p95; passwords hashed (bcrypt)"
+    type: NFR
+    stage: product-definition
+    owner: product-manager
+    source: docs/06-nfr.md
+    upstream: [PRD-001]
+    downstream: [ADR-001, QA-001, OBS-001]
+
+  ADR-001:
+    title: "Auth strategy decision (JWT session tokens)"
+    type: ADR
+    stage: design
+    owner: architect
+    source: docs/adr/ADR-001-auth-strategy.md
+    upstream: [NFR-001, US-001]
+    downstream: [API-001, DB-001, BE-001]
+
+  API-001:
+    title: "POST /auth/login"
+    type: API
+    stage: design
+    owner: architect
+    source: docs/08-api-contract.md
+    upstream: [US-001, ADR-001]
+    downstream: [BE-001, FE-001, QA-001]
+
+  DB-001:
+    title: "users table"
+    type: DB
+    stage: design
+    owner: architect
+    source: docs/09-db-design.md
+    upstream: [US-001, ADR-001]
+    downstream: [BE-001, QA-001]
+
+  BE-001:
+    title: "Implement login endpoint & token service"
+    type: BE
+    stage: implementation
+    owner: implementer
+    source: docs/10-implementation-plan.md
+    upstream: [US-001, ADR-001, API-001, DB-001]
+    downstream: [QA-001]
+
+  FE-001:
+    title: "Build login form & session handling"
+    type: FE
+    stage: implementation
+    owner: implementer
+    source: docs/10-implementation-plan.md
+    upstream: [US-001, API-001]
+    downstream: [QA-001]
+
+  QA-001:
+    title: "Test login success/failure paths"
+    type: QA
+    stage: review
+    owner: reviewer-qa
+    source: docs/11-test-plan.md
+    upstream: [AC-001, NFR-001, API-001, DB-001, BE-001, FE-001]
+    downstream: [OBS-001]
+
+  OBS-001:
+    title: "Login success/failure rate metric + alert"
+    type: OBS
+    stage: release
+    owner: reviewer-qa
+    source: docs/12-production-readiness.md
+    upstream: [NFR-001, QA-001]
+    downstream: []
+
+  # ---------------------------------------------------------------------------
+  # Thread 002 — Role / Task CRUD (+ multitenancy)
+  # ---------------------------------------------------------------------------
+
+  BR-002:
+    title: "Teams must manage roles and task assignments"
+    type: BR
+    stage: discovery
+    owner: business-analyst
+    source: docs/01-business-analysis.md
+    upstream: []
+    downstream: [PRD-002]
+
+  PRD-002:
+    title: "Role & task assignment CRUD product scope"
+    type: PRD
+    stage: product-definition
+    owner: product-manager
+    source: docs/02-prd.md
+    upstream: [BR-002]
+    downstream: [US-002, NFR-002]
+
+  US-002:
+    title: "As an admin, I can create roles and assign tasks to users"
+    type: US
+    stage: product-definition
+    owner: product-manager
+    source: docs/05-user-stories.md
+    upstream: [PRD-002]
+    downstream: [AC-002, ADR-002, API-002, DB-002, BE-002, FE-002]
+
+  AC-002:
+    title: "Creating a role persists it; assigning a task links it to a user"
+    type: AC
+    stage: product-definition
+    owner: product-manager
+    source: docs/05-user-stories.md
+    upstream: [US-002]
+    downstream: [QA-002]
+
+  NFR-002:
+    title: "CRUD isolated per tenant; list response < 500 ms p95"
+    type: NFR
+    stage: product-definition
+    owner: product-manager
+    source: docs/06-nfr.md
+    upstream: [PRD-002]
+    downstream: [ADR-002, QA-002, OBS-002]
+
+  ADR-002:
+    title: "Multitenancy strategy decision (shared schema, tenant_id column)"
+    type: ADR
+    stage: design
+    owner: architect
+    source: docs/adr/ADR-002-multitenancy-strategy.md
+    upstream: [NFR-002, US-002]
+    downstream: [API-002, DB-002, BE-002]
+
+  API-002:
+    title: "POST /roles and POST /tasks/{id}/assign"
+    type: API
+    stage: design
+    owner: architect
+    source: docs/08-api-contract.md
+    upstream: [US-002, ADR-002]
+    downstream: [BE-002, FE-002, QA-002]
+
+  DB-002:
+    title: "roles, tasks, and task_assignments tables"
+    type: DB
+    stage: design
+    owner: architect
+    source: docs/09-db-design.md
+    upstream: [US-002, ADR-002]
+    downstream: [BE-002, QA-002]
+
+  BE-002:
+    title: "Implement role & task assignment endpoints"
+    type: BE
+    stage: implementation
+    owner: implementer
+    source: docs/10-implementation-plan.md
+    upstream: [US-002, ADR-002, API-002, DB-002]
+    downstream: [QA-002]
+
+  FE-002:
+    title: "Build role management & task assignment UI"
+    type: FE
+    stage: implementation
+    owner: implementer
+    source: docs/10-implementation-plan.md
+    upstream: [US-002, API-002]
+    downstream: [QA-002]
+
+  QA-002:
+    title: "Test role creation & task assignment paths"
+    type: QA
+    stage: review
+    owner: reviewer-qa
+    source: docs/11-test-plan.md
+    upstream: [AC-002, NFR-002, API-002, DB-002, BE-002, FE-002]
+    downstream: [OBS-002]
+
+  OBS-002:
+    title: "CRUD error rate & tenant isolation metric + alert"
+    type: OBS
+    stage: release
+    owner: reviewer-qa
+    source: docs/12-production-readiness.md
+    upstream: [NFR-002, QA-002]
+    downstream: []
